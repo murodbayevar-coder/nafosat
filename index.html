@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Uz dub - Kirish tizimi</title>
+<link rel="stylesheet" href="style1.css" />
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="film-bg">
+  <div class="film-tape t1" id="t1"></div>
+  <div class="film-tape t2" id="t2"></div>
+  <div class="film-tape t3" id="t3"></div>
+  <div class="film-tape t4" id="t4"></div>
+</div>
+
+<div class="spotlight"></div>
+<div class="spotlight s2"></div>    
+
+<!-- Modallar va tizim uchun elementlar (sizning kodingiz) -->
+<div id="loginModal" class="modal-container">
+    <div class="box">
+        <h2>Uz dub <span>Kirish</span></h2>
+        <div class="input-group">
+            <input type="text" id="username" placeholder="Foydalanuvchi nomi (Login)" required />
+        </div>
+        <div class="input-group password-box">
+            <input type="password" id="password" placeholder="Parol" required />
+            <span class="eye" onclick="showPassword('password')">👁️</span>
+        </div>
+        <button class="btn btn-primary" onclick="login()">Tizimga kirish</button>
+        <button class="btn btn-secondary" onclick="openRegister()">Ro'yxatdan o'tish</button>
+    </div>
+</div>
+
+<div id="registerModal" class="modal-container" style="display:none;">
+    <div class="box">
+        <h2>Ro'yxatdan <span>o'tish</span></h2>
+        <div class="input-group">
+            <input type="text" id="newUsername" placeholder="Yangi login kiriting" required />
+        </div>
+        <div class="input-group password-box">
+            <input type="password" id="newPassword" placeholder="Yangi parol kiriting" required />
+            <span class="eye" onclick="showPassword('newPassword')">👁️</span>
+        </div>
+        <div class="input-group password-box">
+            <input type="password" id="confirmPassword" placeholder="Parolni takrorlang" required />
+            <span class="eye" onclick="showPassword('confirmPassword')">👁️</span>
+        </div>
+        <button class="btn btn-primary" onclick="register()">Profilni yaratish</button>
+        <button class="btn btn-secondary" onclick="closeRegister()">Ortga qaytish</button>
+    </div>
+</div>
+
+<div id="premiumMenu" style="display:none;">
+    <div class="box admin-box">
+        <h2>👑 PREMIUM PANEL</h2>
+        <p id="welcomeMessage"></p>
+        <button class="btn btn-admin" onclick="goToMain()">Asosiy sahifaga o'tish</button>
+        <button class="btn btn-logout" onclick="logout()">Tizimdan chiqish</button>
+    </div>
+</div>
+
+<!-- JavaScript kodlar -->
+<script>
+// Canvas uchun harakatlanuvchi zarralar
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const particlesCount = 150;
+const particles = [];
+
+for (let i = 0; i < particlesCount; i++) {
+  particles.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: (Math.random() - 0.5) * 0.5,
+    size: Math.random() * 2 + 1,
+  });
+}
+
+function animate() {
+  ctx.fillStyle = 'rgba(13, 21, 29, 0.2)';
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+  // Zarralarni chizish
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+
+    if (p.x > window.innerWidth || p.x < 0) p.vx *= -1;
+    if (p.y > window.innerHeight || p.y < 0) p.vy *= -1;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 192, 72, 0.4)';
+    ctx.fill();
+  });
+
+  // Oralaridagi chiziqlar
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const p1 = particles[i];
+      const p2 = particles[j];
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (dist < 100) {
+        ctx.strokeStyle = `rgba(255, 192, 72, ${1 - dist / 100})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+animate();
+
+
+// Ro'yhatdan o'tish va tizimga kirish funksiyalari (sizning kodingiz)
+window.onload = function() {
+  let role = localStorage.getItem("role");
+  let username = localStorage.getItem("activeUser") || "Foydalanuvchi";
+
+  if (role) {
+    document.getElementById("loginModal").style.display = "none";
+    document.getElementById("registerModal").style.display = "none";
+    document.getElementById("premiumMenu").style.display = "flex";
+    document.getElementById("welcomeMessage").innerText = `Xush kelibsiz, ${username}! (${role.toUpperCase()})`;
+  }
+}
+
+function register() {
+  let u = document.getElementById("newUsername").value.trim();
+  let p = document.getElementById("newPassword").value.trim();
+  let cp = document.getElementById("confirmPassword").value.trim();
+
+  if (!u || !p || !cp) {
+    alert("Barcha maydonlarni to'ldiring!");
+    return;
+  }
+
+  let users = JSON.parse(localStorage.getItem("web_users")) || [];
+
+  let oldUser = localStorage.getItem("username");
+  let oldPass = localStorage.getItem("password");
+  if (oldUser && users.length === 0) {
+    users.push({ username: oldUser, password: oldPass });
+    localStorage.setItem("web_users", JSON.stringify(users));
+  }
+
+  if (u.toLowerCase() === "admin") {
+    alert("Bu login band! Boshqa login tanlang.");
+    return;
+  }
+
+  let userExists = users.some(user => user.username.toLowerCase() === u.toLowerCase());
+  if (userExists) {
+    alert("Bu foydalanuvchi nomi allaqachon mavjud! Iltimos, boshqa login tanlang.");
+    return;
+  }
+
+  if (p.length < 8) {
+    alert("Parol kamida 8 ta belgidan iborat bo'lishi kerak!");
+    return;
+  }
+
+  const hasLetter = /[a-zA-Z]/.test(p);
+  const hasNumber = /[0-9]/.test(p);
+  if (!hasLetter || !hasNumber) {
+    alert("Parolda ham harf (a-z), ham raqam (0-9) qatnashishi shart!");
+    return;
+  }
+
+  if (p !== cp) {
+    alert("Kiritilgan parollar bir-biriga mos kelmadi!");
+    return;
+  }
+
+  users.push({ username: u, password: p });
+  localStorage.setItem("web_users", JSON.stringify(users));
+  localStorage.setItem("username", u);
+  localStorage.setItem("password", p);
+
+  alert("Muvaffaqiyatli ro'yxatdan o'tdingiz! Endi kirishingiz mumkin.");
+  closeRegister();
+}
+
+function openRegister() {
+  document.getElementById("loginModal").style.display = "none";
+  document.getElementById("registerModal").style.display = "flex";
+}
+
+function closeRegister() {
+  document.getElementById("newPassword").value = "";
+  document.getElementById("confirmPassword").value = "";
+  document.getElementById("registerModal").style.display = "none";
+  document.getElementById("loginModal").style.display = "flex";
+}
+
+function showPassword(id) {
+  const p = document.getElementById(id);
+  if (!p) return;
+  p.type = p.type === "password" ? "text" : "password";
+}
+
+function login() {
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value.trim();
+
+  if (!username || !password) {
+    alert("Iltimos, login va parolni kiriting!");
+    return;
+  }
+
+  if (username === "Doniyorbek" && password === "12341234d") {
+    localStorage.setItem("role", "premium");
+    localStorage.setItem("activeUser", "Admin");
+    alert("Admin sifatida muvaffaqiyatli kirdingiz!");
+    window.location.href = "index1.html";
+    return;
+  }
+
+  const users = JSON.parse(localStorage.getItem("web_users")) || [];
+  const savedUser = localStorage.getItem("username");
+  const savedPass = localStorage.getItem("password");
+
+  if (users.length === 0 && username === savedUser && password === savedPass) {
+    localStorage.setItem("role", "user");
+    localStorage.setItem("activeUser", username);
+    alert("Tizimga muvaffaqiyatli kirdingiz!");
+    window.location.href = "index1.html";
+    return;
+  }
+
+  const foundUser = users.find(
+    user => user.username.toLowerCase() === username.toLowerCase() && user.password === password
+  );
+
+  if (foundUser) {
+    localStorage.setItem("role", "user");
+    localStorage.setItem("activeUser", foundUser.username);
+    alert("Tizimga muvaffaqiyatli kirdingiz!");
+    window.location.href = "index1.html";
+  } else {
+    alert("Login yoki parol noto'g'ri (yoki parol formati xato)!");
+  }
+}
+
+function goToMain() {
+  window.location.href = "index1.html";
+}
+
+function logout() {
+  localStorage.removeItem("role");
+  localStorage.removeItem("activeUser");
+  alert("Tizimdan chiqdingiz.");
+  location.reload();
+}
+
+// Enter tugmasi bilan formani yuborish
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    const loginForm = document.getElementById("loginModal");
+    const regForm = document.getElementById("registerModal");
+    if (loginForm && loginForm.style.display !== "none") {
+      login();
+    } else if (regForm && regForm.style.display === "flex") {
+      register();
+    }
+  }
+});
+</script>
+
+</body>
+</html>
